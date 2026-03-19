@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LandChain — Blockchain Land Registry</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+<style>
+[data-theme="dark"] {
+  --bg:#0a0c10;--surface:#111318;--surface2:#181c24;--border:#1e2330;
+  --accent:#00e5a0;--accent2:#ff5c5c;--accent3:#5c9dff;
+  --text:#e8eaf0;--text2:#a0a8b8;--muted:#4a5060;--gold:#f5c842;
+  --shadow:rgba(0,0,0,0.4);--grid:rgba(0,229,160,0.03);
+  --map-bg:#141820;--map-grid:rgba(92,157,255,0.08);
+}
+[data-theme="light"] {
+  --bg:#f0f2f8;--surface:#ffffff;--surface2:#f7f8fc;--border:#dde1ec;
+  --accent:#009966;--accent2:#d42b2b;--accent3:#2a6dd9;
+  --text:#1a1e2e;--text2:#5a6070;--muted:#9098ae;--gold:#b8840a;
+  --shadow:rgba(0,0,0,0.08);--grid:rgba(0,153,102,0.04);
+  --map-bg:#e2e8f4;--map-grid:rgba(42,109,217,0.1);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh;overflow-x:hidden;transition:background .3s,color .3s;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+.container{max-width:1120px;margin:0 auto;padding:0 16px;position:relative;z-index:1;}
+
+/* HEADER */
+header{padding:14px 0;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;position:sticky;top:0;background:var(--bg);z-index:100;}
+.logo{display:flex;align-items:center;gap:10px;}
+.logo-icon{width:34px;height:34px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;}
+.logo-text{font-size:19px;font-weight:800;letter-spacing:-.5px;line-height:1.1;}
+.logo-text span{color:var(--accent);}
+.logo-sub{font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;}
+.header-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.chain-status{display:flex;align-items:center;gap:6px;font-family:'Space Mono',monospace;font-size:11px;color:var(--accent);}
+.pulse{width:7px;height:7px;background:var(--accent);border-radius:50%;animation:pulse 2s infinite;flex-shrink:0;}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(0,229,160,.5);}50%{box-shadow:0 0 0 5px rgba(0,229,160,0);}}
+.theme-btn{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:7px 12px;cursor:pointer;font-family:'Space Mono',monospace;font-size:11px;color:var(--text);transition:all .2s;display:flex;align-items:center;gap:5px;}
+.theme-btn:hover{border-color:var(--accent);}
+.wallet-btn{background:var(--surface);border:1px solid var(--accent3);border-radius:8px;padding:7px 14px;cursor:pointer;font-family:'Space Mono',monospace;font-size:11px;color:var(--accent3);transition:all .2s;}
+.wallet-btn:hover{background:rgba(92,157,255,.1);}
+.wallet-btn.connected{border-color:var(--accent);color:var(--accent);}
+.network-badge{background:rgba(255,92,92,.12);border:1px solid rgba(255,92,92,.3);color:var(--accent2);border-radius:6px;padding:4px 8px;font-family:'Space Mono',monospace;font-size:10px;display:none;}
+.network-badge.show{display:inline-block;}
+
+/* NAV TABS */
+.nav-tabs{display:flex;gap:4px;padding:10px 0;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;}
+.nav-tabs::-webkit-scrollbar{display:none;}
+.nav-tab{padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text2);font-family:'Syne',sans-serif;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .2s;display:flex;align-items:center;gap:5px;}
+.nav-tab:hover{color:var(--text);border-color:var(--accent);}
+.nav-tab.active{background:var(--accent);color:#000;border-color:var(--accent);}
+.badge{background:var(--accent2);color:#fff;font-size:10px;padding:1px 5px;border-radius:10px;font-weight:700;display:none;}
+.badge.show{display:inline;}
+
+/* STATS */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:14px 0;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;position:relative;overflow:hidden;transition:background .3s;}
+.stat-card::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.s-gold::after{background:var(--gold);} .s-green::after{background:var(--accent);}
+.s-blue::after{background:var(--accent3);} .s-red::after{background:var(--accent2);}
+.stat-label{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;}
+.stat-value{font-size:26px;font-weight:800;line-height:1;}
+.s-gold .stat-value{color:var(--gold);} .s-green .stat-value{color:var(--accent);}
+.s-blue .stat-value{color:var(--accent3);} .s-red .stat-value{color:var(--accent2);}
+
+/* LAYOUT */
+.tab-page{display:none;} .tab-page.active{display:block;}
+.two-col{display:grid;grid-template-columns:360px 1fr;gap:14px;padding-bottom:50px;}
+.full-col{padding-bottom:50px;}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;transition:background .3s;box-shadow:0 2px 10px var(--shadow);}
+.panel-header{padding:13px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;}
+.panel-header h2{font-size:13px;font-weight:700;}
+.panel-icon{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;}
+.pi-green{background:rgba(0,229,160,.12);} .pi-blue{background:rgba(92,157,255,.12);}
+.pi-gold{background:rgba(245,200,66,.12);} .pi-red{background:rgba(255,92,92,.12);}
+
+/* FORMS */
+.form-body{padding:14px 18px;}
+.field{margin-bottom:12px;}
+label{display:block;font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;}
+input,select{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--text);font-family:'Space Mono',monospace;font-size:12px;outline:none;transition:border-color .2s,background .3s;-webkit-appearance:none;}
+input:focus,select:focus{border-color:var(--accent);}
+input::placeholder{color:var(--muted);}
+select option{background:var(--surface);}
+.btn{width:100%;padding:10px;border:none;border-radius:8px;font-family:'Syne',sans-serif;font-size:13px;font-weight:700;cursor:pointer;letter-spacing:.3px;transition:all .2s;margin-top:4px;}
+.btn-green{background:var(--accent);color:#000;}
+.btn-blue{background:var(--accent3);color:#000;}
+.btn-gold{background:var(--gold);color:#000;}
+.btn:hover:not(:disabled){filter:brightness(1.1);transform:translateY(-1px);}
+.btn:active{transform:translateY(0)!important;}
+.btn:disabled{opacity:.45;cursor:not-allowed;}
+.error-msg{color:var(--accent2);font-family:'Space Mono',monospace;font-size:11px;padding:8px 12px;background:rgba(255,92,92,.07);border:1px solid rgba(255,92,92,.2);border-radius:8px;margin-top:8px;display:none;}
+.error-msg.show{display:block;animation:fadeIn .3s ease;}
+.info-box{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;margin-top:8px;display:none;}
+.info-box.show{display:block;animation:fadeIn .3s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-5px);}to{opacity:1;transform:translateY(0);}}
+
+/* SPINNER */
+.spinner{display:inline-block;width:12px;height:12px;border:2px solid rgba(0,229,160,.3);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:5px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* TX LINK */
+.tx-link{display:inline-block;font-family:'Space Mono',monospace;font-size:10px;color:var(--accent3);word-break:break-all;text-decoration:none;margin-top:4px;}
+.tx-link:hover{text-decoration:underline;}
+
+/* SETUP PANEL */
+.setup-step{display:flex;gap:12px;margin-bottom:14px;align-items:flex-start;}
+.step-num{background:var(--accent);color:#000;font-weight:800;font-size:12px;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:'Space Mono',monospace;}
+.step-body{font-size:13px;color:var(--text2);line-height:1.6;}
+.step-body strong{color:var(--text);display:block;margin-bottom:2px;}
+.step-body code{background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:1px 6px;font-family:'Space Mono',monospace;font-size:11px;color:var(--accent3);}
+.step-body a{color:var(--accent);text-decoration:none;}
+.step-body a:hover{text-decoration:underline;}
+.contract-input-row{display:flex;gap:8px;margin-top:8px;}
+.contract-input-row input{flex:1;}
+.contract-input-row button{background:var(--accent);color:#000;border:none;border-radius:8px;padding:9px 16px;font-family:'Syne',sans-serif;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;}
+.abi-note{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);margin-top:10px;padding:8px;background:var(--surface2);border-radius:6px;border:1px solid var(--border);}
+
+/* LEDGER */
+.chain-scroll{max-height:580px;overflow-y:auto;padding:14px 18px;}
+.chain-scroll::-webkit-scrollbar{width:3px;}
+.chain-scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+.block{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px;animation:fadeIn .4s ease;transition:border-color .2s,background .3s;}
+.block:hover{border-color:var(--accent);}
+.chain-link{display:flex;align-items:center;justify-content:center;padding:3px 0;color:var(--muted);font-size:14px;}
+.block-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;}
+.block-num{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);background:var(--surface);padding:2px 6px;border-radius:4px;border:1px solid var(--border);}
+.block-type{font-family:'Space Mono',monospace;font-size:9px;padding:2px 7px;border-radius:4px;font-weight:700;text-transform:uppercase;letter-spacing:1px;}
+.type-genesis{background:rgba(245,200,66,.15);color:var(--gold);}
+.type-register{background:rgba(0,229,160,.15);color:var(--accent);}
+.type-transfer{background:rgba(92,157,255,.15);color:var(--accent3);}
+.type-fraud{background:rgba(255,92,92,.15);color:var(--accent2);}
+.block-land-id{font-size:14px;font-weight:800;margin-bottom:5px;}
+.block-detail{font-family:'Space Mono',monospace;font-size:11px;color:var(--text2);line-height:1.8;}
+.block-detail span{color:var(--text);}
+.block-hash{margin-top:7px;padding-top:7px;border-top:1px solid var(--border);font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);word-break:break-all;}
+.block-hash span{color:var(--accent);}
+.empty-chain{text-align:center;padding:40px 16px;color:var(--muted);font-family:'Space Mono',monospace;font-size:11px;}
+.empty-chain .icon{font-size:28px;margin-bottom:8px;}
+
+/* WALLETS TAB */
+.wallet-card{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);}
+.wallet-card:last-child{border-bottom:none;}
+.wallet-avatar{width:30px;height:30px;background:rgba(245,200,66,.15);border:1px solid rgba(245,200,66,.3);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--gold);font-weight:800;font-size:13px;flex-shrink:0;}
+.wallet-info{flex:1;min-width:0;}
+.wallet-name{font-size:13px;font-weight:700;}
+.wallet-addr{font-family:'Space Mono',monospace;font-size:10px;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.wallet-you{font-family:'Space Mono',monospace;font-size:9px;color:var(--gold);border:1px solid rgba(245,200,66,.4);border-radius:4px;padding:1px 5px;margin-left:5px;}
+
+/* VERIFY */
+.owner-badge{display:inline-flex;align-items:center;gap:5px;background:rgba(0,229,160,.1);border:1px solid rgba(0,229,160,.3);color:var(--accent);padding:5px 12px;border-radius:20px;font-family:'Space Mono',monospace;font-size:11px;font-weight:700;margin-bottom:6px;}
+.tx-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid var(--border);font-family:'Space Mono',monospace;font-size:10px;color:var(--text2);}
+.tx-row:last-child{border-bottom:none;}
+.tx-arrow{color:var(--accent3);}
+
+/* QR */
+.qr-wrap{display:flex;flex-direction:column;align-items:center;padding:12px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;margin-top:10px;}
+
+/* FRAUD */
+.fraud-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;padding:14px 0;}
+.fraud-card{background:var(--surface);border:1px solid rgba(255,92,92,.25);border-left:3px solid var(--accent2);border-radius:10px;padding:12px 14px;animation:fadeIn .4s ease;}
+.fraud-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;}
+.fraud-type{font-family:'Space Mono',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1px;background:rgba(255,92,92,.12);color:var(--accent2);padding:2px 7px;border-radius:4px;}
+.fraud-time{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);}
+.fraud-land{font-size:14px;font-weight:800;margin-bottom:5px;}
+.fraud-detail{font-family:'Space Mono',monospace;font-size:11px;color:var(--text2);line-height:1.8;}
+.fraud-detail span{color:var(--accent2);}
+.no-fraud{text-align:center;padding:60px 20px;color:var(--muted);font-family:'Space Mono',monospace;font-size:12px;}
+.no-fraud .icon{font-size:36px;margin-bottom:10px;}
+.no-fraud .label{color:var(--accent);font-size:14px;font-weight:700;margin-bottom:6px;font-family:'Syne',sans-serif;}
+
+/* MAP */
+.map-container{background:var(--map-bg);border:1px solid var(--border);border-radius:14px;overflow:hidden;position:relative;height:420px;transition:background .3s;}
+.map-canvas{width:100%;height:100%;position:relative;overflow:hidden;}
+.map-canvas::before{content:'';position:absolute;inset:0;background-image:linear-gradient(var(--map-grid) 1px,transparent 1px),linear-gradient(90deg,var(--map-grid) 1px,transparent 1px);background-size:56px 56px;}
+.india-bg{position:absolute;top:50%;left:50%;transform:translate(-50%,-55%);opacity:.05;font-size:180px;line-height:1;pointer-events:none;user-select:none;}
+.map-pin{position:absolute;transform:translate(-50%,-100%);cursor:pointer;transition:transform .2s;z-index:10;}
+.map-pin:hover{transform:translate(-50%,-100%) scale(1.25);z-index:20;}
+.pin-dot{width:13px;height:13px;background:var(--accent);border:2px solid #000;border-radius:50% 50% 50% 0;transform:rotate(-45deg);animation:pinPulse 2.5s infinite;}
+@keyframes pinPulse{0%,100%{box-shadow:0 0 0 3px rgba(0,229,160,.3);}50%{box-shadow:0 0 0 7px rgba(0,229,160,0);}}
+.pin-label{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-family:'Space Mono',monospace;font-size:10px;white-space:nowrap;color:var(--text);opacity:0;transition:opacity .2s;pointer-events:none;box-shadow:0 2px 8px var(--shadow);min-width:110px;text-align:center;}
+.map-pin:hover .pin-label{opacity:1;}
+.map-legend{position:absolute;bottom:12px;left:12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-family:'Space Mono',monospace;font-size:10px;color:var(--text2);}
+.map-legend-title{color:var(--text);font-weight:700;margin-bottom:5px;}
+.legend-item{display:flex;align-items:center;gap:5px;padding:1px 0;}
+.legend-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);}
+.map-count{position:absolute;top:12px;right:12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:7px 12px;font-family:'Space Mono',monospace;font-size:11px;color:var(--accent);font-weight:700;}
+.map-parcels-list{margin-top:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;}
+.parcel-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:11px 13px;animation:fadeIn .4s ease;cursor:pointer;transition:border-color .2s;}
+.parcel-card:hover{border-color:var(--accent);}
+.parcel-id{font-size:13px;font-weight:800;margin-bottom:3px;}
+.parcel-owner{font-family:'Space Mono',monospace;font-size:10px;color:var(--accent);margin-bottom:2px;}
+.parcel-loc{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:500;display:none;align-items:center;justify-content:center;padding:20px;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:22px;max-width:340px;width:100%;text-align:center;animation:fadeIn .3s ease;}
+.modal h3{font-size:16px;font-weight:800;margin-bottom:5px;}
+.modal .sub{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:14px;}
+.modal-close{margin-top:14px;padding:8px 22px;background:var(--border);border:none;border-radius:8px;color:var(--text);font-family:'Syne',sans-serif;font-size:13px;font-weight:700;cursor:pointer;}
+
+/* TOAST */
+.alert{position:fixed;bottom:18px;right:14px;background:var(--surface);border:1px solid var(--accent);border-left:4px solid var(--accent);border-radius:10px;padding:11px 16px;font-family:'Space Mono',monospace;font-size:11px;color:var(--accent);z-index:1000;transform:translateX(110%);transition:transform .3s cubic-bezier(.34,1.56,.64,1);max-width:min(320px,calc(100vw - 28px));}
+.alert.show{transform:translateX(0);}
+.alert.error{border-color:var(--accent2);color:var(--accent2);}
+.alert.warn{border-color:var(--gold);color:var(--gold);}
+
+/* PITCH FOOTER */
+.pitch-footer{text-align:center;padding:18px 0 40px;border-top:1px solid var(--border);}
+.pitch-text{font-size:14px;font-weight:600;color:var(--text2);font-style:italic;max-width:580px;margin:0 auto;line-height:1.6;}
+.pitch-text strong{color:var(--accent);font-style:normal;}
+
+/* RESPONSIVE */
+@media(max-width:768px){
+  .two-col{grid-template-columns:1fr;}
+  .stats-row{grid-template-columns:1fr 1fr;gap:8px;}
+  .stat-value{font-size:22px;}
+  .tab-text{display:none;}
+}
+@media(max-width:480px){
+  .fraud-grid{grid-template-columns:1fr;}
+  .map-container{height:300px;}
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">⛓️</div>
+    <div>
+      <div class="logo-text">Land<span>Chain</span></div>
+      <div class="logo-sub">Tamper-Proof Land Registry · Ethereum Sepolia</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="network-badge" id="networkBadge">⚠ Wrong Network</span>
+    <div class="chain-status"><div class="pulse"></div>Sepolia #<span id="blockCount">—</span></div>
+    <button class="wallet-btn" id="connectBtn" onclick="connectWallet()">🦊 Connect MetaMask</button>
+    <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">🌙 <span id="themeLabel">Dark</span></button>
+  </div>
+</header>
+
+<!-- TABS -->
+<nav class="nav-tabs">
+  <button class="nav-tab active" onclick="switchTab('setup')"   id="tab-setup">⚙ <span class="tab-text">Setup</span></button>
+  <button class="nav-tab" onclick="switchTab('registry')" id="tab-registry">⛓ <span class="tab-text">Registry</span></button>
+  <button class="nav-tab" onclick="switchTab('wallets')"  id="tab-wallets">👛 <span class="tab-text">Wallets</span></button>
+  <button class="nav-tab" onclick="switchTab('map')"      id="tab-map">🗺 <span class="tab-text">Map View</span></button>
+  <button class="nav-tab" onclick="switchTab('fraud')"    id="tab-fraud">🚨 <span class="tab-text">Fraud Alerts</span> <span class="badge" id="fraudBadge">0</span></button>
+  <button class="nav-tab" onclick="switchTab('verify')"   id="tab-verify">🔍 <span class="tab-text">Verify</span></button>
+</nav>
+
+<!-- STATS -->
+<div class="stats-row">
+  <div class="stat-card s-gold"><div class="stat-label">Wallets</div><div class="stat-value" id="statWallets">0</div></div>
+  <div class="stat-card s-green"><div class="stat-label">Parcels On-Chain</div><div class="stat-value" id="statParcels">0</div></div>
+  <div class="stat-card s-blue"><div class="stat-label">Transfers</div><div class="stat-value" id="statTransfers">0</div></div>
+  <div class="stat-card s-red"><div class="stat-label">Fraud Blocked</div><div class="stat-value" id="statFraud">0</div></div>
+</div>
+
+<!-- ══ SETUP TAB ══ -->
+<div class="tab-page active" id="page-setup">
+  <div class="two-col" style="padding-top:14px;">
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <div class="panel">
+        <div class="panel-header"><div class="panel-icon pi-green">⚙</div><h2>Deploy Smart Contract</h2></div>
+        <div class="form-body">
+          <div class="setup-step">
+            <div class="step-num">1</div>
+            <div class="step-body"><strong>Open Remix IDE</strong>Go to <a href="https://remix.ethereum.org" target="_blank">remix.ethereum.org</a> — runs in your browser, no install.</div>
+          </div>
+          <div class="setup-step">
+            <div class="step-num">2</div>
+            <div class="step-body"><strong>Upload LandRegistry.sol</strong>Create a new file in Remix → paste the contents of <code>LandRegistry.sol</code> (included in your download).</div>
+          </div>
+          <div class="setup-step">
+            <div class="step-num">3</div>
+            <div class="step-body"><strong>Compile</strong>Click the Solidity Compiler tab → select version <code>0.8.19</code> → click Compile. Green checkmark = ready.</div>
+          </div>
+          <div class="setup-step">
+            <div class="step-num">4</div>
+            <div class="step-body"><strong>Get free Sepolia ETH</strong>Visit <a href="https://sepoliafaucet.com" target="_blank">sepoliafaucet.com</a> → paste your MetaMask wallet address → receive test ETH.</div>
+          </div>
+          <div class="setup-step">
+            <div class="step-num">5</div>
+            <div class="step-body"><strong>Deploy to Sepolia</strong>Deploy tab → Environment: <code>Injected Provider - MetaMask</code> → switch MetaMask to Sepolia → click Deploy → approve popup.</div>
+          </div>
+          <div class="setup-step">
+            <div class="step-num">6</div>
+            <div class="step-body"><strong>Copy contract address</strong>After deploy, Remix shows the address (starts with <code>0x...</code>). Paste it below.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <div class="panel">
+        <div class="panel-header"><div class="panel-icon pi-blue">🔗</div><h2>Connect This App</h2></div>
+        <div class="form-body">
+          <div class="field">
+            <label>Deployed Contract Address (Sepolia)</label>
+            <div class="contract-input-row">
+              <input type="text" id="contractAddrInput" placeholder="0x..."/>
+              <button onclick="saveContract()">Save</button>
+            </div>
+          </div>
+          <div style="font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);margin-top:6px;">
+            Active: <span id="activeContract" style="color:var(--accent);">not set</span>
+          </div>
+          <div class="error-msg" id="setupError"></div>
+          <div class="abi-note">
+            💡 The ABI is already embedded in this file. After pasting your address and clicking Save, connect MetaMask above — then use the Registry tab to interact with the real blockchain.
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><div class="panel-icon pi-gold">🦊</div><h2>MetaMask Status</h2></div>
+        <div class="form-body" id="metamaskStatus">
+          <div style="font-family:'Space Mono',monospace;font-size:12px;color:var(--muted);">Not connected. Click "Connect MetaMask" above.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ REGISTRY TAB ══ -->
+<div class="tab-page" id="page-registry">
+  <div class="two-col">
+    <div style="display:flex;flex-direction:column;gap:12px;">
+
+      <div class="panel">
+        <div class="panel-header"><div class="panel-icon pi-green">🌍</div><h2>Register New Land Parcel</h2></div>
+        <div class="form-body">
+          <div class="field"><label>Land ID / Survey No.</label><input type="text" id="regLandId" placeholder="e.g. MH-PUNE-2024-001"/></div>
+          <div class="field"><label>Your Name (Owner)</label><input type="text" id="regOwnerName" placeholder="e.g. Rajesh Kumar"/></div>
+          <div class="field"><label>Location / City</label><input type="text" id="regLocation" placeholder="e.g. Pashan, Pune"/></div>
+          <div class="field"><label>Area (sq. meters)</label><input type="number" id="regArea" placeholder="e.g. 2400"/></div>
+          <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:8px;">
+            Your wallet: <span id="regWalletDisplay" style="color:var(--accent);">—</span>
+          </div>
+          <button class="btn btn-green" id="regBtn" onclick="registerLand()" disabled>⛓ Register on Blockchain</button>
+          <div class="error-msg" id="regError"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><div class="panel-icon pi-blue">🔄</div><h2>Transfer Ownership</h2></div>
+        <div class="form-body">
+          <div class="field"><label>Land ID</label><input type="text" id="txLandId" placeholder="Enter Land ID"/></div>
+          <div class="field"><label>New Owner Wallet Address</label><input type="text" id="txNewOwner" placeholder="0x... buyer's address"/></div>
+          <div class="field"><label>New Owner Name</label><input type="text" id="txNewOwnerName" placeholder="Buyer's name (for display)"/></div>
+          <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:8px;">
+            You must be the current owner — MetaMask will sign the tx.
+          </div>
+          <button class="btn btn-blue" id="txBtn" onclick="transferOwnership()" disabled>→ Transfer Ownership</button>
+          <div class="error-msg" id="txError"></div>
+        </div>
+      </div>
+
+    </div>
+    <div class="panel">
+      <div class="panel-header"><div class="panel-icon pi-green">📦</div><h2>Live Blockchain Ledger</h2></div>
+      <div class="chain-scroll" id="chainView">
+        <div class="empty-chain"><div class="icon">⛓️</div><div>Connect wallet &amp; set contract address to load real on-chain events.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ WALLETS TAB ══ -->
+<div class="tab-page" id="page-wallets">
+  <div class="two-col" style="padding-top:14px;">
+    <div class="panel">
+      <div class="panel-header"><div class="panel-icon pi-gold">👛</div><h2>Your MetaMask Wallet</h2></div>
+      <div class="form-body" id="walletInfoPanel">
+        <div style="font-family:'Space Mono',monospace;font-size:12px;color:var(--muted);">Connect MetaMask to see your wallet details.</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><div class="panel-icon pi-gold">📋</div><h2>Known Addresses</h2></div>
+      <div style="padding:12px 18px;" id="walletListFull">
+        <div style="font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);">
+          In the real blockchain version, wallets are real MetaMask addresses. Add known addresses below for display name mapping.
+        </div>
+        <div style="margin-top:12px;">
+          <div class="field"><label>Wallet Address</label><input type="text" id="knownAddr" placeholder="0x..."/></div>
+          <div class="field"><label>Display Name</label><input type="text" id="knownName" placeholder="e.g. Priya Sharma"/></div>
+          <button class="btn btn-gold" onclick="addKnownAddress()" style="margin-top:4px;">+ Add Known Address</button>
+        </div>
+        <div id="knownList" style="margin-top:12px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MAP TAB ══ -->
+<div class="tab-page" id="page-map">
+  <div class="full-col" style="padding-top:14px;">
+    <div class="map-container">
+      <div class="map-canvas" id="mapCanvas">
+        <div class="india-bg">🇮🇳</div>
+        <div class="map-count" id="mapCount">0 Parcels</div>
+        <div class="map-legend">
+          <div class="map-legend-title">LEGEND</div>
+          <div class="legend-item"><div class="legend-dot"></div> Registered Land</div>
+        </div>
+      </div>
+    </div>
+    <div class="map-parcels-list" id="mapParcelsList">
+      <div style="grid-column:1/-1;" class="empty-chain"><div class="icon">🗺️</div><div>No parcels loaded. Register land to see map pins.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ FRAUD TAB ══ -->
+<div class="tab-page" id="page-fraud">
+  <div class="full-col" style="padding-top:14px;">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
+      <button class="btn btn-gold" style="width:auto;padding:8px 18px;font-size:12px;" onclick="loadFraudLogs()">↻ Refresh from Chain</button>
+    </div>
+    <div id="fraudList">
+      <div class="no-fraud"><div class="icon">🛡️</div><div class="label">All Clear!</div><div>No fraud attempts on-chain yet.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ VERIFY TAB ══ -->
+<div class="tab-page" id="page-verify">
+  <div class="two-col" style="padding-top:14px;">
+    <div class="panel">
+      <div class="panel-header"><div class="panel-icon pi-gold">🔍</div><h2>Verify Ownership</h2></div>
+      <div class="form-body">
+        <div class="field"><label>Land ID to Verify</label><input type="text" id="lookupId" placeholder="Enter Land ID"/></div>
+        <button class="btn btn-gold" onclick="lookupLand()">🔎 Verify &amp; Show History</button>
+        <div class="info-box" id="lookupResult"></div>
+        <div class="error-msg" id="lookupError"></div>
+      </div>
+    </div>
+    <div class="panel" id="qrPanel" style="display:none;">
+      <div class="panel-header"><div class="panel-icon pi-green">📲</div><h2>QR Code — Scan to Verify</h2></div>
+      <div style="padding:16px 18px;display:flex;flex-direction:column;align-items:center;gap:10px;" id="qrContainer"></div>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div class="pitch-footer">
+  <div class="pitch-text"><strong>"We prevent land fraud</strong> by creating a transparent, tamper-proof ownership history on blockchain — now running live on Ethereum Sepolia."</div>
+</div>
+
+</div><!-- /container -->
+
+<!-- QR MODAL -->
+<div class="modal-overlay" id="qrModal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal">
+    <h3 id="qrModalTitle"></h3>
+    <div class="sub" id="qrModalSub"></div>
+    <div id="qrModalCode"></div>
+    <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);margin-top:8px;">Scan to verify on LandChain</div>
+    <button class="modal-close" onclick="document.getElementById('qrModal').classList.remove('open')">Close</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="alert" id="alertToast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════════════════
+//  CONFIGURATION — paste your deployed contract address below after deploying
+// ══════════════════════════════════════════════════════════════════════════════
+let CONTRACT_ADDRESS = localStorage.getItem('landchain_contract') || '';
+
+// Sepolia chain ID = 11155111
+const SEPOLIA_CHAIN_ID = '0xaa36a7';
+
+// Full ABI — matches LandRegistry.sol exactly
+const ABI = [
+  "function registerLand(string landId, string ownerName, string location, uint256 area) external",
+  "function transferOwnership(string landId, address newOwner, string newOwnerName) external",
+  "function getLand(string landId) external view returns (string, address, string, string, uint256, uint256)",
+  "function getHistory(string landId) external view returns (tuple(address from, string fromName, address to, string toName, uint256 timestamp)[])",
+  "function getFraudLogs() external view returns (tuple(string landId, address attacker, string attackerName, string reason, uint256 timestamp)[])",
+  "function getStats() external view returns (uint256, uint256, uint256)",
+  "function landExists(string landId) external view returns (bool)",
+  "event LandRegistered(string indexed landId, address indexed owner, string ownerName, string location, uint256 area, uint256 timestamp)",
+  "event OwnershipTransferred(string indexed landId, address indexed from, string fromName, address indexed to, string toName, uint256 timestamp)",
+  "event FraudAttempted(string indexed landId, address indexed attacker, string attackerName, string reason, uint256 timestamp)"
+];
+
+// ── App State ─────────────────────────────────────────────────────────────────
+let provider, signer, contract;
+let connectedAddress = '';
+let currentTheme = 'dark';
+let knownAddresses = JSON.parse(localStorage.getItem('landchain_known') || '{}');
+// Local cache of on-chain data for map/ledger display
+let localLandCache = {};   // { landId: { ownerName, location, area, owner } }
+let localEvents   = [];    // parsed events for ledger
+
+// ── Theme ─────────────────────────────────────────────────────────────────────
+function toggleTheme() {
+  currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', currentTheme);
+  document.getElementById('themeBtn').innerHTML = currentTheme === 'dark'
+    ? '🌙 <span id="themeLabel">Dark</span>'
+    : '☀️ <span id="themeLabel">Light</span>';
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+function switchTab(n) {
+  document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + n).classList.add('active');
+  document.getElementById('tab-' + n).classList.add('active');
+  if (n === 'map') renderMap();
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function trunc(s, len = 14) { if (!s) return ''; return s.length > len ? s.slice(0, 6) + '...' + s.slice(-4) : s; }
+function ts(unixSec) {
+  if (!unixSec) return new Date().toLocaleString('en-IN', { hour12: false });
+  return new Date(Number(unixSec) * 1000).toLocaleString('en-IN', { hour12: false });
+}
+function dname(addr) {
+  if (!addr || addr === '0x0000000000000000000000000000000000000000') return 'GENESIS';
+  if (addr.toLowerCase() === connectedAddress.toLowerCase()) return 'You';
+  return knownAddresses[addr.toLowerCase()] || trunc(addr);
+}
+function showErr(el, msg) { el.textContent = msg; el.classList.add('show'); }
+function hideErr(el) { el.classList.remove('show'); }
+function showAlert(msg, type = '') {
+  const el = document.getElementById('alertToast');
+  el.textContent = msg; el.className = 'alert' + (type ? ' ' + type : '');
+  el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 4000);
+}
+function setBtnLoading(btn, loading, label) {
+  btn.disabled = loading;
+  btn.innerHTML = loading ? `<span class="spinner"></span>${label}` : label;
+}
+
+// ── Contract Setup ────────────────────────────────────────────────────────────
+function saveContract() {
+  const val = document.getElementById('contractAddrInput').value.trim();
+  const err = document.getElementById('setupError');
+  hideErr(err);
+  if (!val.match(/^0x[0-9a-fA-F]{40}$/)) {
+    showErr(err, 'Invalid address format — must be 0x followed by 40 hex characters.');
+    return;
+  }
+  CONTRACT_ADDRESS = val;
+  localStorage.setItem('landchain_contract', val);
+  document.getElementById('activeContract').textContent = trunc(val, 20);
+  document.getElementById('contractAddrInput').value = '';
+  showAlert('✅ Contract address saved!');
+  if (provider) initContract();
+}
+
+function initContract() {
+  if (!CONTRACT_ADDRESS || !signer) return;
+  contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+  loadStats();
+  loadLedgerEvents();
+  enableButtons(true);
+}
+
+function enableButtons(on) {
+  ['regBtn', 'txBtn'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = !on;
+  });
+}
+
+// ── MetaMask / Wallet ─────────────────────────────────────────────────────────
+async function connectWallet() {
+  if (!window.ethereum) {
+    showAlert('MetaMask not found! Install it from metamask.io', 'error');
+    return;
+  }
+  try {
+    provider = new ethers.BrowserProvider(window.ethereum);
+    await provider.send('eth_requestAccounts', []);
+    signer = await provider.getSigner();
+    connectedAddress = await signer.getAddress();
+
+    // Check network
+    const network = await provider.getNetwork();
+    const chainHex = '0x' + network.chainId.toString(16);
+    if (chainHex !== SEPOLIA_CHAIN_ID) {
+      document.getElementById('networkBadge').classList.add('show');
+      showAlert('⚠ Please switch MetaMask to Sepolia testnet!', 'warn');
+      try {
+        await window.ethereum.request({
+          method: 'wallet_switchEthereumChain',
+          params: [{ chainId: SEPOLIA_CHAIN_ID }]
+        });
+        provider = new ethers.BrowserProvider(window.ethereum);
+        signer = await provider.getSigner();
+      } catch (e) { return; }
+    }
+    document.getElementById('networkBadge').classList.remove('show');
+
+    // Update UI
+    const btn = document.getElementById('connectBtn');
+    btn.textContent = '✅ ' + trunc(connectedAddress, 16);
+    btn.classList.add('connected');
+    document.getElementById('regWalletDisplay').textContent = trunc(connectedAddress, 18);
+
+    updateWalletPanel();
+    if (CONTRACT_ADDRESS) initContract();
+    if (CONTRACT_ADDRESS) document.getElementById('activeContract').textContent = trunc(CONTRACT_ADDRESS, 20);
+
+    // Listen for account change
+    window.ethereum.on('accountsChanged', () => location.reload());
+    window.ethereum.on('chainChanged', () => location.reload());
+
+    showAlert('✅ MetaMask connected: ' + trunc(connectedAddress));
+  } catch (e) {
+    showAlert('Connection rejected: ' + (e.message || e), 'error');
+  }
+}
+
+function updateWalletPanel() {
+  document.getElementById('walletInfoPanel').innerHTML = `
+    <div class="wallet-card">
+      <div class="wallet-avatar">${connectedAddress.slice(2, 4).toUpperCase()}</div>
+      <div class="wallet-info">
+        <div class="wallet-name">Your MetaMask Wallet <span class="wallet-you">YOU</span></div>
+        <div class="wallet-addr">${connectedAddress}</div>
+      </div>
+    </div>
+    <div style="font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);margin-top:10px;">
+      Network: <span style="color:var(--accent);">Ethereum Sepolia</span><br>
+      Every Register / Transfer requires a MetaMask popup to sign the real transaction.
+    </div>`;
+
+  document.getElementById('metamaskStatus').innerHTML = `
+    <div style="font-family:'Space Mono',monospace;font-size:12px;line-height:2;">
+      STATUS: <span style="color:var(--accent);">✅ Connected</span><br>
+      ADDRESS: <span style="color:var(--accent3);">${trunc(connectedAddress, 22)}</span><br>
+      NETWORK: <span style="color:var(--accent);">Ethereum Sepolia</span><br>
+      CONTRACT: <span style="color:${CONTRACT_ADDRESS ? 'var(--accent)' : 'var(--accent2)'};">${CONTRACT_ADDRESS ? trunc(CONTRACT_ADDRESS, 22) : 'Not set — paste above'}</span>
+    </div>`;
+}
+
+// ── Stats from Chain ──────────────────────────────────────────────────────────
+async function loadStats() {
+  if (!contract) return;
+  try {
+    const [lands, transfers, fraud] = await contract.getStats();
+    document.getElementById('statParcels').textContent   = lands.toString();
+    document.getElementById('statTransfers').textContent = transfers.toString();
+    document.getElementById('statFraud').textContent     = fraud.toString();
+    // wallets = known addresses + connected
+    const known = Object.keys(knownAddresses).length + (connectedAddress ? 1 : 0);
+    document.getElementById('statWallets').textContent = known;
+    // get current block
+    const block = await provider.getBlockNumber();
+    document.getElementById('blockCount').textContent = block.toLocaleString();
+  } catch (e) { console.error('loadStats', e); }
+}
+
+// ── Ledger — load past events from chain ──────────────────────────────────────
+async function loadLedgerEvents() {
+  if (!contract || !provider) return;
+  try {
+    const registerFilter  = contract.filters.LandRegistered();
+    const transferFilter  = contract.filters.OwnershipTransferred();
+    const fraudFilter     = contract.filters.FraudAttempted();
+
+    const [regLogs, txLogs, fraudLogs] = await Promise.all([
+      contract.queryFilter(registerFilter,  -10000),
+      contract.queryFilter(transferFilter,  -10000),
+      contract.queryFilter(fraudFilter,     -10000),
+    ]);
+
+    localEvents = [];
+
+    regLogs.forEach(e => {
+      const d = e.args;
+      localEvents.push({ type: 'REGISTER', landId: d.landId, ownerName: d.ownerName, owner: d.owner, location: d.location, area: d.area.toString(), timestamp: d.timestamp, blockNumber: e.blockNumber, txHash: e.transactionHash });
+      localLandCache[d.landId] = { owner: d.owner, ownerName: d.ownerName, location: d.location, area: d.area.toString() };
+    });
+
+    txLogs.forEach(e => {
+      const d = e.args;
+      localEvents.push({ type: 'TRANSFER', landId: d.landId, fromName: d.fromName, from: d.from, toName: d.toName, to: d.to, timestamp: d.timestamp, blockNumber: e.blockNumber, txHash: e.transactionHash });
+      if (localLandCache[d.landId]) {
+        localLandCache[d.landId].owner     = d.to;
+        localLandCache[d.landId].ownerName = d.toName;
+      }
+    });
+
+    fraudLogs.forEach(e => {
+      const d = e.args;
+      localEvents.push({ type: 'FRAUD', landId: d.landId, attackerName: d.attackerName, attacker: d.attacker, reason: d.reason, timestamp: d.timestamp, blockNumber: e.blockNumber, txHash: e.transactionHash });
+    });
+
+    // Sort by block number
+    localEvents.sort((a, b) => a.blockNumber - b.blockNumber);
+
+    renderChain();
+    renderMap();
+    renderFraudLog(fraudLogs.map(e => e.args));
+
+  } catch (e) {
+    console.error('loadLedgerEvents', e);
+    if (e.message && e.message.includes('could not detect network')) {
+      showAlert('Could not reach Sepolia — check MetaMask network', 'error');
+    }
+  }
+}
+
+// ── Register Land ─────────────────────────────────────────────────────────────
+async function registerLand() {
+  const landId    = document.getElementById('regLandId').value.trim().toUpperCase();
+  const ownerName = document.getElementById('regOwnerName').value.trim();
+  const location  = document.getElementById('regLocation').value.trim();
+  const area      = document.getElementById('regArea').value.trim();
+  const err       = document.getElementById('regError');
+  hideErr(err);
+
+  if (!contract) { showErr(err, 'Set contract address in Setup tab first.'); return; }
+  if (!landId || !ownerName || !location || !area) { showErr(err, 'Please fill all fields.'); return; }
+
+  const btn = document.getElementById('regBtn');
+  setBtnLoading(btn, true, '⏳ Waiting for MetaMask...');
+
+  try {
+    const tx = await contract.registerLand(landId, ownerName, location, BigInt(area));
+    setBtnLoading(btn, true, '⏳ Mining block...');
+    showAlert('🦊 Transaction sent — mining on Sepolia...', '');
+    const receipt = await tx.wait();
+
+    document.getElementById('regLandId').value    = '';
+    document.getElementById('regOwnerName').value = '';
+    document.getElementById('regLocation').value  = '';
+    document.getElementById('regArea').value      = '';
+
+    showAlert(`✅ "${landId}" registered on-chain! Block: ${receipt.blockNumber}`);
+    await loadLedgerEvents();
+    await loadStats();
+    setBtnLoading(btn, false, '⛓ Register on Blockchain');
+    btn.disabled = false;
+
+  } catch (e) {
+    setBtnLoading(btn, false, '⛓ Register on Blockchain');
+    btn.disabled = false;
+    const msg = e?.reason || e?.data?.message || e.message || 'Transaction failed';
+    showErr(err, '❌ ' + msg);
+    if (msg.includes('FRAUD BLOCKED')) showAlert('🚨 ' + msg, 'error');
+  }
+}
+
+// ── Transfer Ownership ────────────────────────────────────────────────────────
+async function transferOwnership() {
+  const landId       = document.getElementById('txLandId').value.trim().toUpperCase();
+  const newOwner     = document.getElementById('txNewOwner').value.trim();
+  const newOwnerName = document.getElementById('txNewOwnerName').value.trim();
+  const err          = document.getElementById('txError');
+  hideErr(err);
+
+  if (!contract) { showErr(err, 'Set contract address in Setup tab first.'); return; }
+  if (!landId || !newOwner || !newOwnerName) { showErr(err, 'Please fill all fields.'); return; }
+  if (!newOwner.match(/^0x[0-9a-fA-F]{40}$/)) { showErr(err, 'Invalid wallet address format.'); return; }
+
+  const btn = document.getElementById('txBtn');
+  setBtnLoading(btn, true, '⏳ Waiting for MetaMask...');
+
+  try {
+    const tx = await contract.transferOwnership(landId, newOwner, newOwnerName);
+    setBtnLoading(btn, true, '⏳ Mining block...');
+    showAlert('🦊 Transfer sent — mining on Sepolia...', '');
+    const receipt = await tx.wait();
+
+    document.getElementById('txLandId').value      = '';
+    document.getElementById('txNewOwner').value    = '';
+    document.getElementById('txNewOwnerName').value= '';
+
+    showAlert(`✅ "${landId}" transferred! Block: ${receipt.blockNumber}`);
+    await loadLedgerEvents();
+    await loadStats();
+    setBtnLoading(btn, false, '→ Transfer Ownership');
+    btn.disabled = false;
+
+  } catch (e) {
+    setBtnLoading(btn, false, '→ Transfer Ownership');
+    btn.disabled = false;
+    const msg = e?.reason || e?.data?.message || e.message || 'Transaction failed';
+    showErr(err, '❌ ' + msg);
+    if (msg.includes('FRAUD BLOCKED')) showAlert('🚨 ' + msg, 'error');
+  }
+}
+
+// ── Verify Land ───────────────────────────────────────────────────────────────
+async function lookupLand() {
+  const landId = document.getElementById('lookupId').value.trim().toUpperCase();
+  const res    = document.getElementById('lookupResult');
+  const err    = document.getElementById('lookupError');
+  res.classList.remove('show'); hideErr(err);
+
+  if (!landId) { showAlert('Enter a Land ID!', 'error'); return; }
+  if (!contract) { showErr(err, 'Connect wallet and set contract address first.'); return; }
+
+  try {
+    const exists = await contract.landExists(landId);
+    if (!exists) { showErr(err, `No record for "${landId}" — not registered or potentially fraudulent.`); return; }
+
+    const [id, owner, ownerName, location, area, registeredAt] = await contract.getLand(landId);
+    const history = await contract.getHistory(landId);
+
+    const txRows = history.map((h, i) => {
+      const from = h.from === '0x0000000000000000000000000000000000000000' ? 'GENESIS' : (h.fromName || trunc(h.from));
+      const to   = h.toName || trunc(h.to);
+      return `<div class="tx-row">
+        <span style="color:var(--muted)">#${i + 1}</span>
+        <span>${i === 0 ? '🌱' : '👤'} ${from}</span>
+        <span class="tx-arrow">→</span>
+        <span>👤 ${to}</span>
+        <span style="margin-left:auto;font-size:10px;color:var(--muted)">${ts(h.timestamp)}</span>
+      </div>`;
+    }).join('');
+
+    res.innerHTML = `
+      <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:5px;">CURRENT OWNER</div>
+      <div class="owner-badge">✅ ${ownerName || trunc(owner)}</div>
+      <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:3px;">${owner}</div>
+      <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:8px;">
+        Location: ${location} · Area: ${area} sq.m<br>
+        Registered: ${ts(registeredAt)}
+      </div>
+      <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:5px;">HISTORY (${history.length} tx)</div>
+      <div>${txRows}</div>
+      <a class="tx-link" href="https://sepolia.etherscan.io/address/${CONTRACT_ADDRESS}" target="_blank">
+        🔗 View contract on Sepolia Etherscan
+      </a>`;
+    res.classList.add('show');
+    generateQR(landId, { owner, ownerName, location, area: area.toString(), history });
+
+  } catch (e) {
+    showErr(err, 'Error: ' + (e.message || e));
+  }
+}
+
+// ── QR Code ───────────────────────────────────────────────────────────────────
+function generateQR(landId, rec) {
+  const qrPanel     = document.getElementById('qrPanel');
+  const qrContainer = document.getElementById('qrContainer');
+  qrPanel.style.display = 'block';
+  qrContainer.innerHTML = '';
+  const qrData = JSON.stringify({ landId, owner: rec.ownerName || rec.owner, wallet: rec.owner, location: rec.location, area: rec.area, transfers: rec.history.length, chain: 'Ethereum Sepolia', contract: CONTRACT_ADDRESS });
+  const qrDiv = document.createElement('div');
+  qrContainer.appendChild(qrDiv);
+  try { new QRCode(qrDiv, { text: qrData, width: 180, height: 180, colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
+  const lbl = document.createElement('div');
+  lbl.style.cssText = "font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);text-align:center;margin-top:6px;";
+  lbl.innerHTML = `<strong style="color:var(--text)">${landId}</strong><br>Owner: ${rec.ownerName || trunc(rec.owner)}<br>${rec.location || ''}`;
+  qrContainer.appendChild(lbl);
+  const btn = document.createElement('button');
+  btn.className = 'btn btn-green'; btn.style.cssText = 'margin-top:8px;max-width:180px;font-size:12px;';
+  btn.textContent = '⤢ Expand QR'; btn.onclick = () => openQRModal(landId, qrData, rec);
+  qrContainer.appendChild(btn);
+}
+
+function openQRModal(landId, qrData, rec) {
+  document.getElementById('qrModalTitle').textContent = landId;
+  document.getElementById('qrModalSub').textContent = 'Owner: ' + (rec.ownerName || trunc(rec.owner)) + ' · ' + (rec.location || '');
+  const cd = document.getElementById('qrModalCode'); cd.innerHTML = '';
+  try { new QRCode(cd, { text: qrData, width: 240, height: 240, colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M }); } catch (e) {}
+  document.getElementById('qrModal').classList.add('open');
+}
+
+// ── Fraud Log ─────────────────────────────────────────────────────────────────
+async function loadFraudLogs() {
+  if (!contract) { showAlert('Connect wallet first', 'error'); return; }
+  try {
+    const logs = await contract.getFraudLogs();
+    renderFraudLog(logs);
+    showAlert('Fraud logs refreshed from chain');
+  } catch (e) { showAlert('Error loading fraud logs: ' + e.message, 'error'); }
+}
+
+function renderFraudLog(logs) {
+  const c     = document.getElementById('fraudList');
+  const badge = document.getElementById('fraudBadge');
+  badge.textContent = logs.length; badge.classList.toggle('show', logs.length > 0);
+  if (!logs.length) {
+    c.innerHTML = `<div class="no-fraud"><div class="icon">🛡️</div><div class="label">All Clear!</div><div>No fraud attempts on-chain yet.</div></div>`;
+    return;
+  }
+  const labels = { 'Duplicate registration attempt': '⚠️ Double Register', 'Transfer attempted by non-owner': '🔴 Fake Ownership' };
+  c.innerHTML = `<div class="fraud-grid">${[...logs].reverse().map(f => {
+    const label = labels[f.reason] || f.reason;
+    const time  = ts(f.timestamp);
+    return `<div class="fraud-card">
+      <div class="fraud-top"><span class="fraud-type">${label}</span><span class="fraud-time">${time}</span></div>
+      <div class="fraud-land">${f.landId}</div>
+      <div class="fraud-detail">
+        ATTACKER NAME: <span>${f.attackerName || '—'}</span><br>
+        ATTACKER WALLET: <span style="font-size:10px">${trunc(f.attacker)}</span><br>
+        REASON: <span>${f.reason}</span>
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+// ── Render Chain Ledger ───────────────────────────────────────────────────────
+function renderChain() {
+  const view = document.getElementById('chainView');
+  if (!localEvents.length) {
+    view.innerHTML = `<div class="empty-chain"><div class="icon">⛓️</div><div>No on-chain events yet. Register land to begin.</div></div>`;
+    return;
+  }
+  let html = '';
+  const sorted = [...localEvents].reverse();
+  sorted.forEach((ev, i) => {
+    const tc = { REGISTER: 'type-register', TRANSFER: 'type-transfer', FRAUD: 'type-fraud' }[ev.type] || 'type-genesis';
+    let det = '';
+    if (ev.type === 'REGISTER') {
+      det = `<div class="block-detail">OWNER: <span>${ev.ownerName}</span><br>WALLET: <span style="font-size:10px">${trunc(ev.owner)}</span><br>LOCATION: <span>${ev.location}</span><br>AREA: <span>${ev.area} sq.m</span></div>`;
+    } else if (ev.type === 'TRANSFER') {
+      det = `<div class="block-detail">FROM: <span>${ev.fromName}</span><br>TO: <span>${ev.toName}</span></div>`;
+    } else if (ev.type === 'FRAUD') {
+      det = `<div class="block-detail">ATTACKER: <span>${ev.attackerName}</span><br>REASON: <span>${ev.reason}</span></div>`;
+    }
+    const txLink = ev.txHash ? `<a class="tx-link" href="https://sepolia.etherscan.io/tx/${ev.txHash}" target="_blank">🔗 View on Etherscan</a>` : '';
+    html += `${i > 0 ? '<div class="chain-link">↑</div>' : ''}
+    <div class="block">
+      <div class="block-header"><span class="block-num">BLOCK #${ev.blockNumber}</span><span class="block-type ${tc}">${ev.type}</span></div>
+      <div class="block-land-id">${ev.landId || ''}</div>
+      ${det}
+      <div class="block-detail" style="margin-top:5px;">TIME: <span>${ts(ev.timestamp)}</span></div>
+      <div class="block-hash">${txLink}</div>
+    </div>`;
+  });
+  view.innerHTML = html;
+}
+
+// ── Map ───────────────────────────────────────────────────────────────────────
+const CITIES = {
+  'pune': {x:35,y:58},'pashan':{x:34,y:57},'mumbai':{x:29,y:56},'delhi':{x:44,y:27},
+  'bangalore':{x:40,y:73},'bengaluru':{x:40,y:73},'chennai':{x:46,y:75},
+  'hyderabad':{x:44,y:64},'kolkata':{x:67,y:46},'jaipur':{x:38,y:33},
+  'ahmedabad':{x:28,y:42},'surat':{x:29,y:49},'lucknow':{x:52,y:35},
+  'nagpur':{x:48,y:51},'indore':{x:40,y:45},'bhopal':{x:42,y:45},
+  'patna':{x:60,y:39},'chandigarh':{x:42,y:22},'kochi':{x:37,y:81},'goa':{x:32,y:66},
+};
+function getCityCoords(loc) {
+  if (!loc) return null;
+  const l = loc.toLowerCase();
+  for (const [city, c] of Object.entries(CITIES)) { if (l.includes(city)) return c; }
+  return { x: 30 + Math.random() * 35, y: 26 + Math.random() * 50 };
+}
+function renderMap() {
+  const canvas = document.getElementById('mapCanvas');
+  const list   = document.getElementById('mapParcelsList');
+  const count  = document.getElementById('mapCount');
+  canvas.querySelectorAll('.map-pin').forEach(p => p.remove());
+  const parcels = Object.entries(localLandCache);
+  count.textContent = parcels.length + (parcels.length === 1 ? ' Parcel' : ' Parcels');
+  if (!parcels.length) {
+    list.innerHTML = `<div style="grid-column:1/-1;" class="empty-chain"><div class="icon">🗺️</div><div>No parcels yet.</div></div>`;
+    return;
+  }
+  parcels.forEach(([landId, rec]) => {
+    const c = getCityCoords(rec.location); if (!c) return;
+    const pin = document.createElement('div');
+    pin.className = 'map-pin'; pin.style.left = c.x + '%'; pin.style.top = c.y + '%';
+    pin.innerHTML = `<div class="pin-dot"></div><div class="pin-label"><strong>${landId}</strong><br>${rec.ownerName}<br>${rec.location}</div>`;
+    pin.onclick = () => { document.getElementById('lookupId').value = landId; switchTab('verify'); setTimeout(lookupLand, 120); };
+    canvas.appendChild(pin);
+  });
+  list.innerHTML = parcels.map(([landId, rec]) =>
+    `<div class="parcel-card" onclick="document.getElementById('lookupId').value='${landId}';switchTab('verify');setTimeout(lookupLand,120);">
+      <div class="parcel-id">${landId}</div>
+      <div class="parcel-owner">👤 ${rec.ownerName}</div>
+      <div class="parcel-loc">📍 ${rec.location} · ${rec.area} sq.m</div>
+    </div>`
+  ).join('');
+}
+
+// ── Known Addresses (wallet name book) ────────────────────────────────────────
+function addKnownAddress() {
+  const addr = document.getElementById('knownAddr').value.trim().toLowerCase();
+  const name = document.getElementById('knownName').value.trim();
+  if (!addr.match(/^0x[0-9a-fA-F]{40}$/)) { showAlert('Invalid address', 'error'); return; }
+  if (!name) { showAlert('Enter a name', 'error'); return; }
+  knownAddresses[addr] = name;
+  localStorage.setItem('landchain_known', JSON.stringify(knownAddresses));
+  document.getElementById('knownAddr').value = '';
+  document.getElementById('knownName').value = '';
+  renderKnownList();
+  document.getElementById('statWallets').textContent = Object.keys(knownAddresses).length + (connectedAddress ? 1 : 0);
+  showAlert('✅ Address saved locally');
+}
+function renderKnownList() {
+  const c = document.getElementById('knownList');
+  const entries = Object.entries(knownAddresses);
+  if (!entries.length) { c.innerHTML = ''; return; }
+  c.innerHTML = `<div style="margin-top:8px;font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);margin-bottom:5px;">SAVED (${entries.length})</div>` +
+    entries.map(([addr, name]) =>
+      `<div class="wallet-card">
+        <div class="wallet-avatar">${name[0].toUpperCase()}</div>
+        <div class="wallet-info">
+          <div class="wallet-name">${name}</div>
+          <div class="wallet-addr">${addr}</div>
+        </div>
+      </div>`
+    ).join('');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+if (CONTRACT_ADDRESS) {
+  document.getElementById('activeContract').textContent = trunc(CONTRACT_ADDRESS, 20);
+  document.getElementById('contractAddrInput').placeholder = 'Currently: ' + trunc(CONTRACT_ADDRESS, 20);
+}
+renderKnownList();
+
+// Auto-reconnect if MetaMask was previously connected
+if (window.ethereum && window.ethereum.selectedAddress) {
+  connectWallet();
+}
+</script>
+</body>
+</html>
